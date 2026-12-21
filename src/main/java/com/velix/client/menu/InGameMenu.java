@@ -27,23 +27,57 @@ import java.util.*;
 /** ClickGUI Velix (Shift phải) và các thành phần hiện trên màn hình. */
 public class InGameMenu extends Screen {
     private static final String[] GROUPS = {"Thông tin", "Trên màn hình", "Tiện ích", "Hiệu năng"};
-    static final String ZOOM = "Zoom (giữ C)";
+    static final String ZOOM = "Zoom";
     private static final String[][] MODS = {
         {"FPS", "RAM", "Tọa độ", "Hướng nhìn", "Ping", "Đồng hồ"},
-        {"CPS", "Phím bấm", "Giáp", "Hiệu ứng"},
-        {ZOOM, "Freelook", "Freecam"},
+        {"CPS", "Phím bấm", "Giáp", "Hiệu ứng", "Khiên", "Saturation"},
+        {ZOOM, "Freelook", "Freecam", "Bản đồ", "Fullbright", "Nametag"},
         Perf.MODULES};
     private static final Set<String> ON = new HashSet<>();
     private static final Deque<Long> LEFT = new ArrayDeque<>(), RIGHT = new ArrayDeque<>();
     private static boolean wasLeft, wasRight;
-    private static KeyBinding menuKey, zoomKey, lookKey, camKey;
+    private static KeyBinding menuKey;
+    private static final Set<String> HELD = new HashSet<>();
     private TextFieldWidget search;
 
     private InGameMenu() { super(UI.t("Velix")); }
 
     private static Path config() { return FabricLoader.getInstance().getConfigDir().resolve("velix-modules.txt"); }
 
-    public static boolean zooming() { return zoomKey != null && zoomKey.isPressed() && ON.contains(ZOOM); }
+    public static boolean zooming() { return ON.contains(ZOOM) && MinecraftClient.getInstance().currentScreen == null && down(keyOf(ZOOM)); }
+    public static boolean nametagsOn() { return ON.contains("Nametag"); }
+
+    static int keyOf(String id) {
+        int def = switch (id) {
+            case ZOOM -> GLFW.GLFW_KEY_C;
+            case "Freelook" -> GLFW.GLFW_KEY_LEFT_ALT;
+            case "Freecam" -> GLFW.GLFW_KEY_F6;
+            case "Bản đồ" -> GLFW.GLFW_KEY_M;
+            default -> 0;
+        };
+        return (int) Hud.num(id + ".key", def);
+    }
+
+    private static boolean down(int code) {
+        return code > 0 && GLFW.glfwGetKey(MinecraftClient.getInstance().getWindow().getHandle(), code) == GLFW.GLFW_PRESS;
+    }
+
+    private static void tickKeys(MinecraftClient c) {
+        boolean cam = false;
+        for (int group = 0; group < COLS; group++) {
+            for (String id : MODS[group]) {
+                if (!down(keyOf(id))) { HELD.remove(id); continue; }
+                if (!HELD.add(id) || c.currentScreen != null || c.player == null) continue;
+                if (id.equals(ZOOM) || id.equals("Freelook")) continue; // phím giữ
+                if (id.equals("Freecam")) cam = true;
+                else if (id.equals("Bản đồ")) { if (ON.contains(id)) c.setScreen(new MapScreen(null)); }
+                else toggle(group, id);
+            }
+        }
+        Cam.tick(down(keyOf("Freelook")), cam, ON.contains("Freelook"), ON.contains("Freecam"));
+        Extras.fullbright(c, ON.contains("Fullbright"));
+        WorldMap.tick(c, ON.contains("Bản đồ"));
+    }
     public static float zoomLevel() { return Hud.num("zoom.level", 4); }
     static boolean isOn(String m) { return ON.contains(m); }
 
@@ -55,16 +89,9 @@ public class InGameMenu extends Screen {
         Perf.register();
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.velix.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, KeyBinding.Category.MISC));
-        zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.velix.zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, KeyBinding.Category.MISC));
-        lookKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.velix.freelook", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, KeyBinding.Category.MISC));
-        camKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.velix.freecam", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F6, KeyBinding.Category.MISC));
+        if (ON.remove("Zoom (giữ C)")) ON.add(ZOOM);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            boolean cam = false;
-            while (camKey.wasPressed()) cam = true;
-            Cam.tick(lookKey.isPressed(), cam, ON.contains("Freelook"), ON.contains("Freecam"));
+            tickKeys(client);
             while (menuKey.wasPressed()) if (client.currentScreen == null) client.setScreen(new InGameMenu());
         });
         HudElementRegistry.addLast(Identifier.of("velix", "info"), (g, tick) -> drawHud(g));
@@ -86,6 +113,8 @@ public class InGameMenu extends Screen {
         wasLeft = l;
         wasRight = r;
         if (c.currentScreen instanceof HudEditScreen) return;
+        if (ON.contains("Nametag")) Extras.nametags(g, c);
+        if (ON.contains("Saturation")) Extras.saturation(g, c);
         for (String id : Hud.IDS) if (ON.contains(id)) Hud.draw(g, id, false);
     }
 
@@ -155,8 +184,8 @@ public class InGameMenu extends Screen {
             int ry = top() + 22;
             for (String m : shown(i)) {
                 if (in(mx, my, colX(i) + 4, ry, colW() - 8, 18)) {
-                    if (e.button() == 1) toggle(i, m);
-                    else if (e.button() == 0) client.setScreen(new SettingsScreen(this, i, m));
+                    if (e.button() == 0) toggle(i, m);
+                    else if (e.button() == 1) client.setScreen(new SettingsScreen(this, i, m));
                     return true;
                 }
                 ry += 20;

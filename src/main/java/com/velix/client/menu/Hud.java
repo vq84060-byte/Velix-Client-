@@ -19,7 +19,7 @@ import java.util.*;
 final class Hud {
     private Hud() {}
 
-    static final String[] IDS = {"FPS", "RAM", "Tọa độ", "Hướng nhìn", "Ping", "Đồng hồ", "CPS", "Phím bấm", "Giáp", "Hiệu ứng"};
+    static final String[] IDS = {"FPS", "RAM", "Tọa độ", "Hướng nhìn", "Ping", "Đồng hồ", "CPS", "Phím bấm", "Giáp", "Hiệu ứng", "Khiên"};
     static final int[] COLORS = {0xFFFFFFFF, 0xFF3FE0F0, 0xFF55FF55, 0xFFFFFF55, 0xFFFFAA00, 0xFFFF5555, 0xFFFF77CC, 0xFFAA88FF};
     static int cpsL, cpsR;
 
@@ -72,6 +72,9 @@ final class Hud {
         } else if (id.equals("Hiệu ứng")) {
             x = sw - w - 6;
             y = 56;
+        } else if (id.equals("Khiên")) {
+            x = 6;
+            y = sh - 90;
         } else {
             int i = Arrays.asList(IDS).indexOf(id);
             x = 6;
@@ -135,6 +138,7 @@ final class Hud {
                 }
                 return new int[]{58, 58};
             }
+            case "Khiên": return label(g, Extras.shield(c), 0, 0, color);
             case "Giáp": return armor(g, c, color, sample);
             case "Hiệu ứng": return effects(g, c, color, sample);
             default: return new int[]{0, 0};
@@ -184,6 +188,7 @@ final class Hud {
     private static int[] effects(DrawContext g, MinecraftClient c, int color, boolean sample) {
         List<String> lines = new ArrayList<>();
         for (var effect : c.player.getStatusEffects()) {
+            if (!effect.shouldShowIcon()) continue;
             int sec = effect.getDuration() / 20;
             String time = effect.isInfinite() ? "∞" : sec / 60 + ":" + String.format("%02d", sec % 60);
             lines.add(effect.getEffectType().value().getName().getString() + " " + (effect.getAmplifier() + 1) + "  " + time);

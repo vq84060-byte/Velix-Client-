@@ -3,6 +3,7 @@ package com.velix.client.menu;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.util.math.MathHelper;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,11 +18,21 @@ class SettingsScreen extends VScreen {
     private record Row(Supplier<String> text, Runnable minus, Runnable action) {}
     private final List<Row> rows = new ArrayList<>();
 
+    private boolean waiting;
+
     SettingsScreen(Screen parent, int group, String id) {
         super(parent);
         this.group = group;
         this.id = id;
         rows.add(new Row(() -> InGameMenu.isOn(id) ? "Trạng thái: Bật" : "Trạng thái: Tắt", null, () -> InGameMenu.toggle(group, id)));
+        rows.add(new Row(this::keyText, null, () -> waiting = true));
+        if (id.equals("Bản đồ")) rows.add(new Row(() -> "Mở bản đồ", null, () -> client.setScreen(new MapScreen(this))));
+        if (id.equals("Nametag")) {
+            step("Tầm nhìn: ", "tag.range", 64, 8, 8, 128, "%.0f");
+            flag("Máu", "tag.health");
+            flag("Ping", "tag.ping");
+            flag("Giáp", "tag.armor");
+        }
         if (Hud.has(id)) {
             step("Cỡ: ", id + ".scale", 1f, 0.1f, 0.5f, 3f, "%.1fx");
             rows.add(new Row(() -> "Đổi màu chữ", null, () -> Hud.set(id + ".color", ((int) Hud.num(id + ".color", 0) + 1) % Hud.COLORS.length)));
@@ -45,6 +56,33 @@ class SettingsScreen extends VScreen {
         }
     }
 
+    private void flag(String name, String key) {
+        rows.add(new Row(() -> Lang.tr(name) + ": " + Lang.tr(Hud.num(key, 1) == 1 ? "Bật" : "Tắt"), null,
+                () -> Hud.set(key, 1 - Hud.num(key, 1))));
+    }
+
+    private String keyText() {
+        if (waiting) return "Nhấn phím... (Esc: xóa)";
+        int code = InGameMenu.keyOf(id);
+        String name = code <= 0 ? Lang.tr("Chưa gắn")
+                : net.minecraft.client.util.InputUtil.Type.KEYSYM.createFromCode(code).getLocalizedText().getString();
+        return Lang.tr("Phím: ") + name;
+    }
+
+    /** Đọc phím trực tiếp từ GLFW để chạy giống nhau trên mọi bản. */
+    private void capture() {
+        long window = client.getWindow().getHandle();
+        for (int code = GLFW.GLFW_KEY_SPACE; code <= GLFW.GLFW_KEY_LAST; code++) {
+            if (GLFW.glfwGetKey(window, code) != GLFW.GLFW_PRESS) continue;
+            Hud.set(id + ".key", code == GLFW.GLFW_KEY_ESCAPE ? 0 : code);
+            Hud.save();
+            waiting = false;
+            return;
+        }
+    }
+
+    @Override public boolean shouldCloseOnEsc() { return !waiting; }
+
     private void step(String name, String key, float def, float step, float min, float max, String format) {
         rows.add(new Row(() -> Lang.tr(name) + String.format(format, Hud.num(key, def)),
                 () -> Hud.set(key, MathHelper.clamp(Hud.num(key, def) - step, min, max)),
@@ -55,6 +93,7 @@ class SettingsScreen extends VScreen {
     private int top() { return Math.max(30, height / 2 - (rows.size() + 1) * 11); }
 
     @Override public void render(DrawContext g, int mx, int my, float dt) {
+        if (waiting) capture();
         int x = left(), y = top();
         SkinScreen.round(g, x - 8, y - 22, 196, rows.size() * 22 + 50, 0xD0101018);
         g.drawText(textRenderer, UI.t(id), x, y - 14, 0xFF3FE0F0, false);

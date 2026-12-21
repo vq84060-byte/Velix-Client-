@@ -9,7 +9,8 @@
     "CameraMixin",
     "LookMixin",
     "ScrollMixin",
-    "FreecamInputMixin"
+    "FreecamInputMixin",
+    "NametagMixin"
   ],
   "injectors": {
     "defaultRequire": 1
