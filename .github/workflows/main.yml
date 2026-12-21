@@ -1,4 +1,4 @@
-name: Build Velix mod (1.21 - 1.21.11)
+name: Build Velix mod (1.21.6 - 1.21.11)
 
 # Build cùng một mã nguồn cho từng bản Minecraft. Bản nào build được thì có jar,
 # bản nào lỗi thì bị bỏ qua (xem tóm tắt cuối lần chạy). Sau đó tự đưa jar và
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mc: ["1.21", "1.21.1", "1.21.2", "1.21.3", "1.21.4", "1.21.5", "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11"]
+        mc: ["1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11"]
     steps:
       - uses: actions/checkout@v4
 
@@ -43,6 +43,10 @@ jobs:
           fi
           echo "yarn=$YARN" >> "$GITHUB_OUTPUT"
           echo "fapi=$FAPI" >> "$GITHUB_OUTPUT"
+
+      - name: Chuyển mã nguồn sang API cũ (chỉ 1.21.6 - 1.21.8)
+        if: ${{ contains(fromJSON('["1.21.6","1.21.7","1.21.8"]'), matrix.mc) }}
+        run: python3 tools/to_legacy.py .
 
       - name: Build
         run: >
@@ -96,7 +100,7 @@ jobs:
             echo "### Bản build được"
             jq -r '.builds[].mc[0]' manifest.json | sed 's/^/- /'
             echo "### Bản bị lỗi (không có jar)"
-            for m in 1.21 1.21.1 1.21.2 1.21.3 1.21.4 1.21.5 1.21.6 1.21.7 1.21.8 1.21.9 1.21.10 1.21.11; do
+            for m in 1.21.6 1.21.7 1.21.8 1.21.9 1.21.10 1.21.11; do
               jq -e --arg m "$m" '.builds[] | select(.mc[0]==$m)' manifest.json >/dev/null || echo "- $m"
             done
           } >> "$GITHUB_STEP_SUMMARY"
