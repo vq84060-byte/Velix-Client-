@@ -5,7 +5,11 @@
   "client": [
     "MinecraftClientMixin",
     "MinecraftClientAccessor",
-    "ZoomMixin"
+    "ZoomMixin",
+    "CameraMixin",
+    "LookMixin",
+    "ScrollMixin",
+    "FreecamInputMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -117,6 +117,13 @@ edit(MENU / "InGameMenu.java", [
     ("return super.keyPressed(e);", "return super.keyPressed(e.key(), e.scancode(), e.modifiers());"),
 ])
 
+# ---- VScreen.java
+edit(MENU / "VScreen.java", [
+    (IMP_CLICK, NEW_CLICK),
+    ("@Override public boolean mouseClicked(Click e, boolean dbl) { return click(e.x(), e.y(), e.button()); }",
+     "@Override public boolean mouseClicked(double velix_x, double velix_y, int velix_b) { return click(velix_x, velix_y, velix_b); }"),
+])
+
 # ---- SkinScreen.java
 edit(MENU / "SkinScreen.java", [
     (IMP_CLICK, NEW_CLICK), (IMP_KEY, NEW_KEY),

@@ -1,1 +1,6 @@
-{"key.velix.menu": "Mở menu Velix", "key.velix.zoom": "Phóng to Velix"}
+{
+  "key.velix.menu": "Mở menu Velix",
+  "key.velix.zoom": "Phóng to Velix",
+  "key.velix.freelook": "Freelook (giữ)",
+  "key.velix.freecam": "Freecam (bật/tắt)"
+}

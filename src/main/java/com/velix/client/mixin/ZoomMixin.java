@@ -12,6 +12,6 @@ public class ZoomMixin {
     /** Giữ phím zoom thì thu hẹp góc nhìn còn 1/4. */
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
     private void velix$zoom(CallbackInfoReturnable<Float> cir) {
-        if (InGameMenu.zooming()) cir.setReturnValue(cir.getReturnValueF() / 4f);
+        if (InGameMenu.zooming()) cir.setReturnValue(cir.getReturnValueF() / InGameMenu.zoomLevel());
     }
 }

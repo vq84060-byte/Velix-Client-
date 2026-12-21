@@ -27,33 +27,44 @@ import java.util.*;
 /** ClickGUI Velix (Shift phải) và các thành phần hiện trên màn hình. */
 public class InGameMenu extends Screen {
     private static final String[] GROUPS = {"Thông tin", "Trên màn hình", "Tiện ích", "Hiệu năng"};
+    static final String ZOOM = "Zoom (giữ C)";
     private static final String[][] MODS = {
         {"FPS", "RAM", "Tọa độ", "Hướng nhìn", "Ping", "Đồng hồ"},
         {"CPS", "Phím bấm", "Giáp", "Hiệu ứng"},
-        {"Zoom (giữ C)"},
+        {ZOOM, "Freelook", "Freecam"},
         Perf.MODULES};
     private static final Set<String> ON = new HashSet<>();
     private static final Deque<Long> LEFT = new ArrayDeque<>(), RIGHT = new ArrayDeque<>();
     private static boolean wasLeft, wasRight;
-    private static KeyBinding menuKey, zoomKey;
+    private static KeyBinding menuKey, zoomKey, lookKey, camKey;
     private TextFieldWidget search;
 
     private InGameMenu() { super(UI.t("Velix")); }
 
     private static Path config() { return FabricLoader.getInstance().getConfigDir().resolve("velix-modules.txt"); }
 
-    public static boolean zooming() { return zoomKey != null && zoomKey.isPressed() && ON.contains(MODS[2][0]); }
+    public static boolean zooming() { return zoomKey != null && zoomKey.isPressed() && ON.contains(ZOOM); }
+    public static float zoomLevel() { return Hud.num("zoom.level", 4); }
+    static boolean isOn(String m) { return ON.contains(m); }
 
     public static void register() {
         try { ON.addAll(Files.readAllLines(config())); } catch (IOException ignored) {}
         Lang.load();
+        Hud.load();
         Perf.restore(ON);
         Perf.register();
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.velix.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, KeyBinding.Category.MISC));
         zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.velix.zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, KeyBinding.Category.MISC));
+        lookKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.velix.freelook", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, KeyBinding.Category.MISC));
+        camKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.velix.freecam", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F6, KeyBinding.Category.MISC));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            boolean cam = false;
+            while (camKey.wasPressed()) cam = true;
+            Cam.tick(lookKey.isPressed(), cam, ON.contains("Freelook"), ON.contains("Freecam"));
             while (menuKey.wasPressed()) if (client.currentScreen == null) client.setScreen(new InGameMenu());
         });
         HudElementRegistry.addLast(Identifier.of("velix", "info"), (g, tick) -> drawHud(g));
@@ -66,72 +77,16 @@ public class InGameMenu extends Screen {
         return times.size();
     }
 
-    private static void label(DrawContext g, String s, int x, int y) {
-        var f = MinecraftClient.getInstance().textRenderer;
-        SkinScreen.round(g, x, y, f.getWidth(UI.t(s)) + 10, 14, 0x90101018);
-        g.drawText(f, UI.t(s), x + 5, y + 3, 0xFFFFFFFF, false);
-    }
-
-    private static void key(DrawContext g, String s, int x, int y, int w, boolean down) {
-        var f = MinecraftClient.getInstance().textRenderer;
-        SkinScreen.round(g, x, y, w, 18, down ? 0xC022B8CC : 0x90101018);
-        g.drawText(f, UI.t(s), x + (w - f.getWidth(UI.t(s))) / 2, y + 5, 0xFFFFFFFF, false);
-    }
-
     private static void drawHud(DrawContext g) {
         MinecraftClient c = MinecraftClient.getInstance();
         if (c.player == null || c.options.hudHidden) return;
         boolean l = c.options.attackKey.isPressed(), r = c.options.useKey.isPressed();
-        int cpsL = clicks(LEFT, l && !wasLeft), cpsR = clicks(RIGHT, r && !wasRight);
+        Hud.cpsL = clicks(LEFT, l && !wasLeft);
+        Hud.cpsR = clicks(RIGHT, r && !wasRight);
         wasLeft = l;
         wasRight = r;
-
-        List<String> lines = new ArrayList<>();
-        if (ON.contains("FPS")) lines.add(c.getCurrentFps() + " FPS");
-        if (ON.contains("RAM")) lines.add(Perf.ramShort());
-        if (ON.contains("Tọa độ")) lines.add("XYZ " + c.player.getBlockPos().getX() + " " + c.player.getBlockPos().getY() + " " + c.player.getBlockPos().getZ());
-        if (ON.contains("Hướng nhìn")) lines.add("Hướng " + c.player.getHorizontalFacing().asString());
-        if (ON.contains("Ping") && c.getNetworkHandler() != null) {
-            var entry = c.getNetworkHandler().getPlayerListEntry(c.player.getUuid());
-            if (entry != null) lines.add(entry.getLatency() + " ms");
-        }
-        if (ON.contains("Đồng hồ")) lines.add(LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
-        if (ON.contains("CPS")) lines.add(cpsL + " | " + cpsR + " CPS");
-        int y = 6;
-        for (String s : lines) { label(g, s, 6, y); y += 16; }
-
-        if (ON.contains("Phím bấm")) {
-            var o = c.options;
-            key(g, "W", 26, y + 2, 18, o.forwardKey.isPressed());
-            key(g, "A", 6, y + 22, 18, o.leftKey.isPressed());
-            key(g, "S", 26, y + 22, 18, o.backKey.isPressed());
-            key(g, "D", 46, y + 22, 18, o.rightKey.isPressed());
-            key(g, "Space", 6, y + 42, 58, o.jumpKey.isPressed());
-        }
-        int w = g.getScaledWindowWidth(), h = g.getScaledWindowHeight();
-        if (ON.contains("Giáp")) {
-            int ay = h / 2;
-            for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
-                var stack = c.player.getEquippedStack(slot);
-                if (stack.isEmpty()) continue;
-                g.drawItem(stack, w - 22, ay);
-                if (stack.isDamageable()) {
-                    String left = String.valueOf(stack.getMaxDamage() - stack.getDamage());
-                    g.drawText(c.textRenderer, UI.t(left), w - 26 - c.textRenderer.getWidth(UI.t(left)), ay + 4, 0xFFFFFFFF, true);
-                }
-                ay += 18;
-            }
-        }
-        if (ON.contains("Hiệu ứng")) {
-            int ey = 56;
-            for (var effect : c.player.getStatusEffects()) {
-                int sec = effect.getDuration() / 20;
-                String time = effect.isInfinite() ? "∞" : sec / 60 + ":" + String.format("%02d", sec % 60);
-                String s = effect.getEffectType().value().getName().getString() + " " + (effect.getAmplifier() + 1) + "  " + time;
-                label(g, s, w - c.textRenderer.getWidth(UI.t(s)) - 16, ey);
-                ey += 16;
-            }
-        }
+        if (c.currentScreen instanceof HudEditScreen) return;
+        for (String id : Hud.IDS) if (ON.contains(id)) Hud.draw(g, id, false);
     }
 
     private static final int COLS = 4;
@@ -181,8 +136,14 @@ public class InGameMenu extends Screen {
         int ly = by + 22, lx = width / 2 - 75;
         SkinScreen.round(g, lx, ly, 150, 18, in(mx, my, lx, ly, 150, 18) ? 0x70FFFFFF : 0xB0101018);
         g.drawText(textRenderer, UI.t(Lang.buttonLabel()), lx + 75 - textRenderer.getWidth(UI.t(Lang.buttonLabel())) / 2, ly + 5, 0xFFFFFFFF, false);
+        button(g, "Chỉnh vị trí", lx + 156, ly, 80, mx, my);
         String ram = Perf.ramLine();
         g.drawText(textRenderer, UI.t(ram), width / 2 - textRenderer.getWidth(UI.t(ram)) / 2, ly + 26, 0xFFC0C0D0, false);
+    }
+
+    private void button(DrawContext g, String s, int x, int y, int w, int mx, int my) {
+        SkinScreen.round(g, x, y, w, 18, in(mx, my, x, y, w, 18) ? 0x70FFFFFF : 0xB0101018);
+        g.drawText(textRenderer, UI.t(s), x + (w - textRenderer.getWidth(UI.t(s))) / 2, y + 5, 0xFFFFFFFF, false);
     }
 
     @Override public boolean mouseClicked(Click e, boolean dbl) {
@@ -194,12 +155,14 @@ public class InGameMenu extends Screen {
             int ry = top() + 22;
             for (String m : shown(i)) {
                 if (in(mx, my, colX(i) + 4, ry, colW() - 8, 18)) {
-                    toggle(i, m);
+                    if (e.button() == 1) toggle(i, m);
+                    else if (e.button() == 0) client.setScreen(new SettingsScreen(this, i, m));
                     return true;
                 }
                 ry += 20;
             }
         }
+        if (in(mx, my, width / 2 + 81, btnY() + 22, 80, 18)) { client.setScreen(new HudEditScreen(this)); return true; }
         if (in(mx, my, btn1X(), btnY(), 130, 18)) { client.setScreen(new OptionsScreen(this, client.options)); return true; }
         if (in(mx, my, btn2X(), btnY(), 80, 18)) { Perf.cleanMemory(); return true; }
         if (in(mx, my, width / 2 - 75, btnY() + 22, 150, 18)) { Lang.cycle(); return true; }
@@ -211,7 +174,7 @@ public class InGameMenu extends Screen {
     }
 
     /** Bật/tắt một mục; nhóm "Hiệu năng" còn áp cài đặt thật vào game. */
-    private static void toggle(int group, String m) {
+    static void toggle(int group, String m) {
         boolean on = !ON.contains(m);
         if (group == 3 && m.equals(Perf.PRESET)) {
             Perf.applyPreset(on, ON, InGameMenu::save);
