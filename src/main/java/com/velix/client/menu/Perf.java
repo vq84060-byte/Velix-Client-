@@ -58,7 +58,25 @@ public final class Perf {
 
     // ---------- đặt / trả cài đặt ----------
 
+    /**
+     * Lấy tùy chọn video theo tên getter, bằng reflection. Một số tùy chọn (cutout leaves, vignette,
+     * weather radius, chunk fade...) chỉ có từ 1.21.11; bản cũ hơn không có thì trả về null và bỏ qua.
+     * Dùng MappingResolver để tên Yarn vẫn đúng khi chạy với tên intermediary.
+     */
+    @SuppressWarnings("unchecked")
+    private static <T> SimpleOption<T> opt(net.minecraft.client.option.GameOptions o, String getter) {
+        try {
+            String name = FabricLoader.getInstance().getMappingResolver().mapMethodName(
+                    "named", "net.minecraft.client.option.GameOptions", getter,
+                    "()Lnet/minecraft/client/option/SimpleOption;");
+            return (SimpleOption<T>) net.minecraft.client.option.GameOptions.class.getMethod(name).invoke(o);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     private static <T> void set(SimpleOption<T> opt, String key, T low, Function<String, T> parse, boolean on) {
+        if (opt == null) return;
         try {
             if (on) {
                 BACKUP.putIfAbsent(key, String.valueOf(opt.getValue()));
@@ -110,12 +128,12 @@ public final class Perf {
                 setBool(o.getEntityShadows(), "entityShadows", false, on);
                 setBool(o.getAo(), "ao", false, on);
                 setInt(o.getBiomeBlendRadius(), "biomeBlend", 0, on);
-                setBool(o.getCutoutLeaves(), "cutoutLeaves", false, on);
-                setBool(o.getImprovedTransparency(), "improvedTransparency", false, on);
-                setBool(o.getVignette(), "vignette", false, on);
-                setInt(o.getWeatherRadius(), "weatherRadius", 3, on);
-                setDouble(o.getChunkFade(), "chunkFade", 0.0, on);
-                setInt(o.getMenuBackgroundBlurriness(), "menuBlur", 0, on);
+                setBool(opt(o, "getCutoutLeaves"), "cutoutLeaves", false, on);
+                setBool(opt(o, "getImprovedTransparency"), "improvedTransparency", false, on);
+                setBool(opt(o, "getVignette"), "vignette", false, on);
+                setInt(opt(o, "getWeatherRadius"), "weatherRadius", 3, on);
+                setDouble(opt(o, "getChunkFade"), "chunkFade", 0.0, on);
+                setInt(opt(o, "getMenuBackgroundBlurriness"), "menuBlur", 0, on);
             }
             case DIST -> {
                 setInt(o.getViewDistance(), "viewDistance", 6, on);
