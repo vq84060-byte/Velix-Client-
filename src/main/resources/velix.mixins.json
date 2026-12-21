@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "com.velix.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "MinecraftClientMixin",
+    "MinecraftClientAccessor",
+    "ZoomMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

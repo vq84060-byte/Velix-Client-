@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "velix_menu",
+  "version": "${version}",
+  "name": "Velix Menu",
+  "description": "Main menu, quick offline account switcher, screenshot gallery and low-end PC performance tools.",
+  "environment": "client",
+  "entrypoints": { "client": ["com.velix.client.VelixClient"] },
+  "mixins": ["velix.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "${mcdep}",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
