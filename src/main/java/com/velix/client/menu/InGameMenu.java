@@ -130,7 +130,7 @@ public class InGameMenu extends Screen {
 
     private record Card(int group, String name, int x, int y) {}
 
-    private float scale() { return Math.min(1f, Math.min((width - 12f) / WW, (height - 12f) / WH)); }
+    private float scale() { return Math.min(width * 0.45f / WW, height * 0.57f / WH); } // chiếm khoảng 45% x 57% màn hình
     private float left() { return (width - WW * scale()) / 2f; }
     private float up() { return (height - WH * scale()) / 2f; }
 
