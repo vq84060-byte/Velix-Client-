@@ -134,4 +134,23 @@ edit(MENU / "SkinScreen.java", [
      "@Override public boolean mouseReleased(double velix_x, double velix_y, int velix_b) { turning = false; return true; }"),
 ])
 
+# ---- ClickGui.java
+edit(MENU / "ClickGui.java", [
+    (IMP_CLICK, NEW_CLICK), (IMP_KEY, NEW_KEY),
+    ("@Override public boolean mouseClicked(Click e, boolean dbl) {", mouse_clicked_override("")),
+    ("if (super.mouseClicked(e, dbl)) return true;", "if (super.mouseClicked(e.x(), e.y(), e.button())) return true;"),
+    ("@Override public boolean mouseDragged(Click e, double ox, double oy) {",
+     "@Override public boolean mouseDragged(double velix_x, double velix_y, int velix_b, double ox, double oy) {\n"
+     "        Click e = new Click(velix_x, velix_y, velix_b);"),
+    ("return super.mouseDragged(e, ox, oy);", "return super.mouseDragged(velix_x, velix_y, velix_b, ox, oy);"),
+    ("@Override public boolean mouseReleased(Click e) {",
+     "@Override public boolean mouseReleased(double velix_x, double velix_y, int velix_b) {"),
+    ("return super.mouseReleased(e);", "return super.mouseReleased(velix_x, velix_y, velix_b);"),
+    ("@Override public boolean keyPressed(KeyInput e) {", key_pressed_override() + " {"),
+    ("return super.keyPressed(e);", "return super.keyPressed(e.key(), e.scancode(), e.modifiers());"),
+])
+
+# ---- TabListMixin.java (GameProfile cũ dùng getId)
+edit(ROOT / "mixin" / "TabListMixin.java", [("getProfile().id()", "getProfile().getId()")])
+
 print("Đã chuyển mã nguồn sang API 1.21.6 - 1.21.8")
