@@ -19,10 +19,19 @@ public final class Lang {
 
     public enum Mode { AUTO, VI, EN }
 
-    private static Mode mode = Mode.AUTO;
+    private static Mode mode = Mode.EN;
 
     /** {tiếng Việt, English} */
     private static final String[][] VI_EN = {
+        // hiệu ứng hình ảnh
+        {"Hình ảnh", "Visuals"}, {"Hạ thấp: ", "Lower: "}, {"Độ đậm: ", "Opacity: "}, {"Tốc độ: ", "Speed: "},
+        {"Số hạt: ", "Particles: "}, {"Cỡ hạt: ", "Particle size: "}, {"Số lượng: ", "Amount: "}, {"Bán kính: ", "Radius: "},
+        {"Tầm sương: ", "Fog distance: "}, {"Màu: ", "Color: "}, {"Kiểu: ", "Type: "},
+        {"Chí mạng", "Critical"}, {"Phép thuật", "Magic"}, {"Tia sáng", "Sparks"}, {"Trái tim", "Hearts"}, {"Lửa", "Flame"},
+        {"Tím", "Purple"}, {"Xanh ngọc", "Cyan"}, {"Hồng", "Pink"}, {"Đỏ", "Red"}, {"Cam", "Orange"},
+        {"Xanh lá", "Green"}, {"Xanh đêm", "Night blue"}, {"Trắng", "White"},
+        {"♪ Không có bài nào", "♪ Nothing playing"}, {"Music HUD: chỉ hỗ trợ Windows", "Music HUD: Windows only"},
+        {"Rực rỡ", "Vivid"}, {"Ấm", "Warm"}, {"Lạnh", "Cool"}, {"Đen trắng", "Black & white"}, {"Sẵn sàng: ", "Ready: "}, {"Bị vô hiệu: ", "Disabled: "}, {"Cỡ khiên: ", "Shield size: "}, {"Cỡ totem: ", "Totem size: "},
         // nhóm và mục trong ClickGUI
         {"Thông tin", "Info"}, {"Trên màn hình", "On screen"}, {"Tiện ích", "Utilities"}, {"Hiệu năng", "Performance"},
         {"Tọa độ", "Coordinates"}, {"Hướng nhìn", "Direction"}, {"Đồng hồ", "Clock"},
@@ -100,7 +109,7 @@ public final class Lang {
             String s = Files.readString(file()).trim().toUpperCase(Locale.ROOT);
             mode = Mode.valueOf(s);
         } catch (IOException | IllegalArgumentException ignored) {
-            mode = Mode.AUTO;
+            mode = Mode.EN; // mở lần đầu: tiếng Anh
         }
     }
 

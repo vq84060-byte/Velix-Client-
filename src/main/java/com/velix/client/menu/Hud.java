@@ -19,7 +19,7 @@ import java.util.*;
 final class Hud {
     private Hud() {}
 
-    static final String[] IDS = {"FPS", "RAM", "Tọa độ", "Hướng nhìn", "Ping", "Đồng hồ", "CPS", "Phím bấm", "Giáp", "Hiệu ứng", "Khiên"};
+    static final String[] IDS = {"FPS", "RAM", "Tọa độ", "Hướng nhìn", "Ping", "Đồng hồ", "CPS", "Phím bấm", "Giáp", "Hiệu ứng", "Music HUD", "Totem Counter", "Khiên"};
     static final int[] COLORS = {0xFFFFFFFF, 0xFF3FE0F0, 0xFF55FF55, 0xFFFFFF55, 0xFFFFAA00, 0xFFFF5555, 0xFFFF77CC, 0xFFAA88FF};
     static int cpsL, cpsR;
 
@@ -138,6 +138,12 @@ final class Hud {
                 }
                 return new int[]{58, 58};
             }
+            case "Totem Counter": {
+                int[] size = label(g, Totems.line(c), 18, 1, color);
+                if (g != null) g.drawItem(new ItemStack(Items.TOTEM_OF_UNDYING), 0, 0);
+                return new int[]{size[0] + 18, 16};
+            }
+            case "Music HUD": return label(g, Music.line(), 0, 0, color);
             case "Khiên": return label(g, Extras.shield(c), 0, 0, color);
             case "Giáp": return armor(g, c, color, sample);
             case "Hiệu ứng": return effects(g, c, color, sample);

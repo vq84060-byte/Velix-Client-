@@ -10,7 +10,16 @@
     "LookMixin",
     "ScrollMixin",
     "FreecamInputMixin",
-    "NametagMixin"
+    "NametagMixin",
+    "LowFireMixin",
+    "SwingMixin",
+    "FogMixin",
+    "SkyMixin",
+    "ShieldMixin",
+    "TotemMixin",
+    "SmallItemsMixin",
+    "TabListMixin",
+    "ColorGradeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

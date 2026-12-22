@@ -27,13 +27,14 @@ import java.util.*;
 
 /** ClickGUI Velix (Shift phải) và các thành phần hiện trên màn hình. */
 public class InGameMenu extends Screen {
-    private static final String[] GROUPS = {"Thông tin", "Trên màn hình", "Tiện ích", "Hiệu năng"};
+    static final String[] GROUPS = {"Thông tin", "Trên màn hình", "Tiện ích", "Hiệu năng", "Hình ảnh"};
     static final String ZOOM = "Zoom";
-    private static final String[][] MODS = {
+    static final String[][] MODS = {
         {"FPS", "RAM", "Tọa độ", "Hướng nhìn", "Ping", "Đồng hồ"},
         {"CPS", "Phím bấm", "Giáp", "Hiệu ứng", "Khiên", "Saturation"},
-        {ZOOM, "Freelook", "Freecam", "Bản đồ", "Fullbright", "Nametag"},
-        Perf.MODULES};
+        {ZOOM, "Freelook", "Freecam", "Bản đồ", "Fullbright", "Nametag", "Totem Optimizer", "Crystal Optimizer", "Anchor Optimizer"},
+        Perf.MODULES,
+        Visuals.MODULES};
     private static final Set<String> ON = new HashSet<>();
     private static final Deque<Long> LEFT = new ArrayDeque<>(), RIGHT = new ArrayDeque<>();
     private static boolean wasLeft, wasRight;
@@ -88,15 +89,23 @@ public class InGameMenu extends Screen {
         Hud.load();
         Perf.restore(ON);
         Perf.register();
+        Visuals.register();
+        // chuyển cài đặt từ tên cũ sang tên mới
+        if (ON.remove("Small Items")) { ON.add("Small Totem"); ON.add("Small Shield"); }
+        if (ON.remove("Clear View")) ON.add("No Fog");
+        TotemOptimizer.register();
+        Addons.register();
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.velix.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, KeyBinding.Category.MISC));
         if (ON.remove("Zoom (giữ C)")) ON.add(ZOOM);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             tickKeys(client);
-            while (menuKey.wasPressed()) if (client.currentScreen == null) client.setScreen(new InGameMenu());
+            while (menuKey.wasPressed()) if (client.currentScreen == null) client.setScreen(new ClickGui());
         });
         HudElementRegistry.addLast(Identifier.of("velix", "info"), (g, tick) -> drawHud(g));
     }
+
+    static boolean isMenuKey(KeyInput e) { return menuKey.matchesKey(e); }
 
     private static int clicks(Deque<Long> times, boolean pressed) {
         long now = System.currentTimeMillis();
@@ -115,11 +124,12 @@ public class InGameMenu extends Screen {
         wasRight = r;
         if (c.currentScreen instanceof HudEditScreen) return;
         if (ON.contains("Nametag")) Extras.nametags(g, c);
+        if (ON.contains("Block Highlight")) Addons.highlight(g, c);
         if (ON.contains("Saturation")) Extras.saturation(g, c);
         for (String id : Hud.IDS) if (ON.contains(id)) Hud.draw(g, id, false);
     }
 
-    private static final int COLS = 4;
+    private static final int COLS = 5;
     // Bố cục cửa sổ: thanh bên + lưới thẻ 2 cột
     private static final int WW = 400, WH = 262, MAIN_X = 112, MAIN_W = 278, CARD_W = 136, CARD_H = 25, GRID_TOP = 44, GRID_BOTTOM = 254;
     private static final int TEXT = 0xFFF4F4F7, SOFT = 0xFFCFCFD6, DIM = 0xFF8E8E9A, MUTED = 0xFF5C5C68;
@@ -189,9 +199,9 @@ public class InGameMenu extends Screen {
             boolean sel = q.isEmpty() && i == category;
             nav(g, GROUPS[i], y, sel, in(mx, my, 14, y, 84, 16));
         }
-        text(g, pick("Khác", "Other"), 16, 147, MUTED);
+        text(g, pick("Khác", "Other"), 16, 162, MUTED);
         for (int i = 0; i < OTHER.length; i++) {
-            int y = 158 + i * 17;
+            int y = 173 + i * 17;
             nav(g, i == 3 ? pick("Tiếng Việt", "English") : OTHER[i], y, false, in(mx, my, 14, y, 84, 16));
         }
 
@@ -247,7 +257,7 @@ public class InGameMenu extends Screen {
             if (in(mx, my, 14, 73 + i * 17, 84, 16)) { category = i; scroll = 0; search.setText(""); return true; }
         }
         for (int i = 0; i < OTHER.length; i++) {
-            if (!in(mx, my, 14, 158 + i * 17, 84, 16)) continue;
+            if (!in(mx, my, 14, 173 + i * 17, 84, 16)) continue;
             switch (i) {
                 case 0 -> client.setScreen(new OptionsScreen(this, client.options));
                 case 1 -> client.setScreen(new HudEditScreen(this));

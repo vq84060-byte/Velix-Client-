@@ -1,6 +1,8 @@
 package com.velix.client.menu;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.util.Identifier;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.EquipmentSlot;
@@ -40,21 +42,52 @@ public final class Extras {
         return p.isBlocking() ? "Khiên: Đang đỡ" : "Khiên: Sẵn sàng";
     }
 
+    /** Màu khiên: xanh khi sẵn sàng, đỏ khi bị vô hiệu rồi chuyển dần về xanh theo thời gian hồi. */
+    public static int shieldTint(int original) {
+        MinecraftClient c = MinecraftClient.getInstance();
+        if (!InGameMenu.isOn("Khiên") || c.player == null) return original;
+        var stack = c.player.getOffHandStack().isOf(Items.SHIELD) ? c.player.getOffHandStack() : c.player.getMainHandStack();
+        float left = c.player.getItemCooldownManager().getCooldownProgress(stack, c.getRenderTickCounter().getTickProgress(false));
+        int ready = Visuals.rgb("shield.ready", 5), disabled = Visuals.rgb("shield.disabled", 3);
+        int out = 0xFF000000;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            int a = ready >> shift & 255, b = disabled >> shift & 255;
+            out |= Math.round(a + (b - a) * left) << shift;
+        }
+        return out;
+    }
+
+    private static final Identifier SATURATION = Identifier.of("velix", "textures/gui/saturation.png");
+
+    /** Viền vàng quanh đùi gà và xem trước khi cầm thức ăn (theo AppleSkin của squeek502, Unlicense). */
     static void saturation(DrawContext g, MinecraftClient c) {
         if (c.interactionManager == null || !c.interactionManager.hasStatusBars()) return;
         int right = g.getScaledWindowWidth() / 2 + 91, y = g.getScaledWindowHeight() - 39;
-        float sat = c.player.getHungerManager().getSaturationLevel();
-        // mỗi ô đùi gà = 2 điểm; vạch vàng dài theo phần no bão hòa
-        for (int i = 0; i < 10 && sat > i * 2; i++) {
-            int w = Math.round(9 * Math.min(1f, (sat - i * 2) / 2f));
-            int x = right - i * 8 - 9;
-            g.fill(x + 9 - w, y + 8, x + 9, y + 10, 0xFFFFD700);
-        }
+        var hunger = c.player.getHungerManager();
+        int level = hunger.getFoodLevel();
+        float sat = hunger.getSaturationLevel();
+        outline(g, right, y, sat, 0xFFFFFFFF);
+
         var food = c.player.getMainHandStack().get(DataComponentTypes.FOOD);
         if (food == null) food = c.player.getOffHandStack().get(DataComponentTypes.FOOD);
-        if (food != null) {
-            String s = "+" + food.nutrition() + " (+" + String.format("%.1f", food.saturation()) + ")";
-            g.drawText(c.textRenderer, UI.t(s), right - c.textRenderer.getWidth(UI.t(s)), y - 22, 0xFFFFD700, true);
+        if (food == null || !c.player.canConsume(food.canAlwaysEat())) return;
+        // nhấp nháy phần đói và bão hòa sẽ được hồi
+        int alpha = (int) (60 + 150 * Math.abs(Math.sin(System.currentTimeMillis() / 400.0)));
+        int color = alpha << 24 | 0xFFFFFF;
+        int newLevel = Math.min(20, level + food.nutrition());
+        for (int i = level / 2; i * 2 < newLevel; i++) {
+            String sprite = newLevel - i * 2 >= 2 ? "hud/food_full" : "hud/food_half";
+            g.drawGuiTexture(RenderPipelines.GUI_TEXTURED, Identifier.ofVanilla(sprite), right - i * 8 - 9, y, 9, 9, color);
+        }
+        outline(g, right, y, Math.min(newLevel, sat + food.saturation()), color);
+    }
+
+    private static void outline(DrawContext g, int right, int y, float saturation, int color) {
+        for (int i = 0; i < 10; i++) {
+            float fill = saturation / 2f - i;
+            if (fill <= 0) break;
+            int u = fill >= 1 ? 27 : fill > 0.5f ? 18 : fill > 0.25f ? 9 : 0;
+            g.drawTexture(RenderPipelines.GUI_TEXTURED, SATURATION, right - i * 8 - 9, y, u, 0, 9, 9, 256, 256, color);
         }
     }
 
@@ -82,6 +115,7 @@ public final class Extras {
                 var entry = c.getNetworkHandler().getPlayerListEntry(p.getUuid());
                 if (entry != null) text += "  " + entry.getLatency() + "ms";
             }
+            if (InGameMenu.isOn("Totem Counter") && Totems.pops(p) > 0) text += "  -" + Totems.pops(p);
             if (p.isBlocking()) text += "  [Khiên]";
             int tw = c.textRenderer.getWidth(text);
             g.fill(x - tw / 2 - 3, y - 11, x + tw / 2 + 3, y + 1, 0x90000000);

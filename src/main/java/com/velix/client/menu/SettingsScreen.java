@@ -33,6 +33,40 @@ class SettingsScreen extends VScreen {
             flag("Ping", "tag.ping");
             flag("Giáp", "tag.armor");
         }
+        if (id.equals("Low Fire")) {
+            step("Hạ thấp: ", "fire.drop", 30, 5, 0, 50, "%.0f%%");
+            step("Độ đậm: ", "fire.alpha", 90, 10, 10, 100, "%.0f%%");
+        }
+        if (id.equals("Swing Speed")) step("Tốc độ: ", "swing.speed", 1.5f, 0.25f, 0.5f, 3f, "%.2fx");
+        if (id.equals("Hit Particles")) {
+            rows.add(new Row(() -> Lang.tr("Kiểu: ") + Lang.tr(Visuals.PARTICLES[(int) Hud.num("hit.type", 0)]), null,
+                    () -> Hud.set("hit.type", ((int) Hud.num("hit.type", 0) + 1) % Visuals.PARTICLES.length)));
+            step("Số hạt: ", "hit.amount", 12, 2, 2, 40, "%.0f");
+        }
+        if (id.equals("Fireflies")) {
+            step("Số lượng: ", "fly.amount", 10, 2, 2, 40, "%.0f");
+            step("Bán kính: ", "fly.radius", 8, 1, 3, 20, "%.0f");
+        }
+        if (id.equals("Hand Aura")) {
+            color("aura.color");
+            step("Cỡ hạt: ", "aura.size", 30, 5, 10, 80, "%.0f");
+            step("Số hạt: ", "aura.amount", 2, 1, 1, 8, "%.0f");
+        }
+        if (id.equals("Block Highlight")) color("block.color");
+        if (id.equals("Color Grading"))
+            rows.add(new Row(() -> Lang.tr("Kiểu: ") + Lang.tr(ColorGrade.NAMES[ColorGrade.preset()]), null,
+                    () -> Hud.set("grade.preset", (ColorGrade.preset() + 1) % ColorGrade.NAMES.length)));
+        if (id.equals("Custom Sky")) color("sky.color");
+        if (id.equals("Custom Fog")) {
+            color("fog.color");
+            step("Tầm sương: ", "fog.distance", 64, 8, 16, 256, "%.0f");
+        }
+        if (id.equals("Small Totem")) step("Cỡ totem: ", "small.totem", 60, 10, 20, 100, "%.0f%%");
+        if (id.equals("Small Shield")) step("Cỡ khiên: ", "small.shield", 80, 10, 20, 100, "%.0f%%");
+        if (id.equals("Khiên")) {
+            color("shield.ready", 5, "Sẵn sàng: ");
+            color("shield.disabled", 3, "Bị vô hiệu: ");
+        }
         if (Hud.has(id)) {
             step("Cỡ: ", id + ".scale", 1f, 0.1f, 0.5f, 3f, "%.1fx");
             rows.add(new Row(() -> "Đổi màu chữ", null, () -> Hud.set(id + ".color", ((int) Hud.num(id + ".color", 0) + 1) % Hud.COLORS.length)));
@@ -54,6 +88,13 @@ class SettingsScreen extends VScreen {
         } else if (id.equals(InGameMenu.ZOOM)) {
             step("Độ phóng: ", "zoom.level", 4, 1, 2, 10, "%.0fx");
         }
+    }
+
+    private void color(String key) { color(key, 0, "Màu: "); }
+
+    private void color(String key, int def, String label) {
+        rows.add(new Row(() -> Lang.tr(label) + Lang.tr(Visuals.COLOR_NAMES[Math.floorMod((int) Hud.num(key, def), Visuals.COLOR_NAMES.length)]), null,
+                () -> Hud.set(key, ((int) Hud.num(key, def) + 1) % Visuals.COLOR_NAMES.length)));
     }
 
     private void flag(String name, String key) {
