@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -119,83 +120,156 @@ public class InGameMenu extends Screen {
     }
 
     private static final int COLS = 4;
-    private int colW() { return Math.min(116, (width - 24) / COLS); }
-    private int colX(int i) { return (width - colW() * COLS - 6 * (COLS - 1)) / 2 + i * (colW() + 6); }
-    private int top() { return Math.max(34, height / 2 - 90); }
-    /** Vị trí hàng nút dưới cùng: nằm dưới cột dài nhất. */
-    private int btnY() { return top() + 24 + Arrays.stream(MODS).mapToInt(a -> a.length).max().orElse(0) * 20 + 6; }
-    private int btn1X() { return width / 2 - 108; }
-    private int btn2X() { return width / 2 + 28; }
+    // Bố cục cửa sổ: thanh bên + lưới thẻ 2 cột
+    private static final int WW = 400, WH = 262, MAIN_X = 112, MAIN_W = 278, CARD_W = 136, CARD_H = 25, GRID_TOP = 44, GRID_BOTTOM = 254;
+    private static final int TEXT = 0xFFF4F4F7, SOFT = 0xFFCFCFD6, DIM = 0xFF8E8E9A, MUTED = 0xFF5C5C68;
+    private static final String[] OTHER = {"Cài đặt Minecraft", "Chỉnh vị trí", "Dọn RAM", "Ngôn ngữ"};
+    private static final Identifier LOGO = Identifier.of("velix", "textures/gui/logo_icon.png");
+    private static int category;
+    private int scroll;
 
-    private List<String> shown(int group) {
+    private record Card(int group, String name, int x, int y) {}
+
+    private float scale() { return Math.min(1f, Math.min((width - 12f) / WW, (height - 12f) / WH)); }
+    private float left() { return (width - WW * scale()) / 2f; }
+    private float up() { return (height - WH * scale()) / 2f; }
+
+    private List<Card> cards() {
         String q = search.getText().toLowerCase(Locale.ROOT);
-        return Arrays.stream(MODS[group]).filter(m -> m.toLowerCase(Locale.ROOT).contains(q) || Lang.tr(m).toLowerCase(Locale.ROOT).contains(q)).toList();
+        List<Card> out = new ArrayList<>();
+        for (int group = 0; group < COLS; group++) {
+            if (q.isEmpty() && group != category) continue;
+            for (String m : MODS[group]) {
+                if (!m.toLowerCase(Locale.ROOT).contains(q) && !Lang.tr(m).toLowerCase(Locale.ROOT).contains(q)) continue;
+                int i = out.size();
+                out.add(new Card(group, m, MAIN_X + (i % 2) * (CARD_W + 6), GRID_TOP + (i / 2) * (CARD_H + 5) - scroll));
+            }
+        }
+        return out;
     }
 
+    private int maxScroll() { return Math.max(0, (cards().size() + 1) / 2 * (CARD_H + 5) - 5 - (GRID_BOTTOM - GRID_TOP)); }
+
     @Override protected void init() {
-        search = new TextFieldWidget(textRenderer, width / 2 - 80, top() - 24, 160, 16, Text.literal("search"));
+        search = new TextFieldWidget(textRenderer, 0, 0, 84, 16, Text.literal("search"));
         addSelectableChild(search);
+        search.setChangedListener(q -> scroll = 0);
     }
 
     private static boolean in(double mx, double my, int x, int y, int w, int h) { return mx >= x && mx < x + w && my >= y && my < y + h; }
 
-    @Override public void render(DrawContext g, int mx, int my, float dt) {
-        int w = colW(), y = top();
-        SkinScreen.round(g, width / 2 - 80, y - 24, 160, 16, 0x90101018);
+    private void text(DrawContext g, String s, int x, int y, int color) { g.drawText(textRenderer, UI.t(s), x, y, color, false); }
+    private void center(DrawContext g, String s, int cx, int y, int color) { text(g, s, cx - textRenderer.getWidth(UI.t(s)) / 2, y, color); }
+
+    @Override public void render(DrawContext g, int mouseX, int mouseY, float dt) {
+        float k = scale();
+        int mx = (int) ((mouseX - left()) / k), my = (int) ((mouseY - up()) / k);
+        var mat = g.getMatrices();
+        mat.pushMatrix();
+        mat.translate(left(), up());
+        mat.scale(k, k);
+
+        SkinScreen.round(g, -1, -1, WW + 2, WH + 2, 0x30FFFFFF);
+        SkinScreen.round(g, 0, 0, WW, WH, 0xF4050505);
+        SkinScreen.round(g, 6, 6, 100, WH - 12, 0xFF0D0D0D);
+
+        g.drawTexture(RenderPipelines.GUI_TEXTURED, LOGO, 14, 12, 0f, 0f, 20, 20, 20, 20);
+        text(g, "VELIX", 40, 13, TEXT);
+        text(g, "CLIENT", 40, 23, DIM);
+
         String q = search.getText();
-        g.drawText(textRenderer, UI.t(q.isEmpty() && !search.isFocused() ? "Tìm tính năng..." : q + (search.isFocused() ? "|" : "")), width / 2 - 73, y - 20, 0xFFE0E0EA, false);
+        SkinScreen.round(g, 14, 40, 84, 16, search.isFocused() ? 0xFF262626 : 0xFF161616);
+        String shownQ = q;
+        while (textRenderer.getWidth(UI.t(shownQ)) > 70) shownQ = shownQ.substring(1);
+        text(g, q.isEmpty() && !search.isFocused() ? pick("Tìm...", "Search...") : shownQ + (search.isFocused() ? "|" : ""), 20, 44, q.isEmpty() ? DIM : TEXT);
+
+        text(g, pick("Tính năng", "Features"), 16, 62, MUTED);
         for (int i = 0; i < COLS; i++) {
-            int x = colX(i);
-            List<String> mods = shown(i);
-            SkinScreen.round(g, x, y, w, 24 + mods.size() * 20, 0xB0101018);
-            g.drawText(textRenderer, UI.t(GROUPS[i]), x + 8, y + 7, 0xFF3FE0F0, false);
-            int ry = y + 22;
-            for (String m : mods) {
-                boolean on = ON.contains(m), hov = in(mx, my, x + 4, ry, w - 8, 18);
-                SkinScreen.round(g, x + 4, ry, w - 8, 18, on ? (hov ? 0xD030CCE0 : 0xB022B8CC) : (hov ? 0x50FFFFFF : 0x20FFFFFF));
-                g.drawText(textRenderer, UI.t(m), x + 10, ry + 5, 0xFFFFFFFF, false);
-                ry += 20;
-            }
+            int y = 73 + i * 17;
+            boolean sel = q.isEmpty() && i == category;
+            nav(g, GROUPS[i], y, sel, in(mx, my, 14, y, 84, 16));
         }
-        int by = btnY();
-        SkinScreen.round(g, btn1X(), by, 130, 18, in(mx, my, btn1X(), by, 130, 18) ? 0x70FFFFFF : 0xB0101018);
-        g.drawText(textRenderer, UI.t("Cài đặt Minecraft"), btn1X() + 65 - textRenderer.getWidth(UI.t("Cài đặt Minecraft")) / 2, by + 5, 0xFFFFFFFF, false);
-        SkinScreen.round(g, btn2X(), by, 80, 18, in(mx, my, btn2X(), by, 80, 18) ? 0x70FFFFFF : 0xB0101018);
-        g.drawText(textRenderer, UI.t("Dọn RAM"), btn2X() + 40 - textRenderer.getWidth(UI.t("Dọn RAM")) / 2, by + 5, 0xFFFFFFFF, false);
-        int ly = by + 22, lx = width / 2 - 75;
-        SkinScreen.round(g, lx, ly, 150, 18, in(mx, my, lx, ly, 150, 18) ? 0x70FFFFFF : 0xB0101018);
-        g.drawText(textRenderer, UI.t(Lang.buttonLabel()), lx + 75 - textRenderer.getWidth(UI.t(Lang.buttonLabel())) / 2, ly + 5, 0xFFFFFFFF, false);
-        button(g, "Chỉnh vị trí", lx + 156, ly, 80, mx, my);
-        String ram = Perf.ramLine();
-        g.drawText(textRenderer, UI.t(ram), width / 2 - textRenderer.getWidth(UI.t(ram)) / 2, ly + 26, 0xFFC0C0D0, false);
+        text(g, pick("Khác", "Other"), 16, 147, MUTED);
+        for (int i = 0; i < OTHER.length; i++) {
+            int y = 158 + i * 17;
+            nav(g, i == 3 ? pick("Tiếng Việt", "English") : OTHER[i], y, false, in(mx, my, 14, y, 84, 16));
+        }
+
+        List<Card> cards = cards();
+        long on = cards.stream().filter(c -> ON.contains(c.name())).count();
+        text(g, q.isEmpty() ? GROUPS[category] : pick("Kết quả tìm kiếm", "Search results"), MAIN_X + 2, 12, TEXT);
+        String sub = q.isEmpty() && category == 3 ? Perf.ramLine() : on + "/" + cards.size() + " " + pick("đang bật", "enabled");
+        text(g, sub, MAIN_X + 2, 26, DIM);
+
+        g.enableScissor(MAIN_X, GRID_TOP, MAIN_X + MAIN_W, GRID_BOTTOM);
+        for (Card c : cards) card(g, c, mx, my);
+        g.disableScissor();
+
+        if (maxScroll() > 0) {
+            int view = GRID_BOTTOM - GRID_TOP, bar = view * view / (view + maxScroll());
+            g.fill(WW - 6, GRID_TOP + (view - bar) * scroll / maxScroll(), WW - 4, GRID_TOP + (view - bar) * scroll / maxScroll() + bar, 0x60FFFFFF);
+        }
+        mat.popMatrix();
     }
 
-    private void button(DrawContext g, String s, int x, int y, int w, int mx, int my) {
-        SkinScreen.round(g, x, y, w, 18, in(mx, my, x, y, w, 18) ? 0x70FFFFFF : 0xB0101018);
-        g.drawText(textRenderer, UI.t(s), x + (w - textRenderer.getWidth(UI.t(s))) / 2, y + 5, 0xFFFFFFFF, false);
+    private void nav(DrawContext g, String label, int y, boolean sel, boolean hov) {
+        if (sel || hov) SkinScreen.round(g, 14, y, 84, 16, sel ? 0x24FFFFFF : 0x10FFFFFF);
+        if (sel) g.fill(14, y + 4, 16, y + 12, 0xFFFFFFFF);
+        text(g, label, 21, y + 4, sel ? TEXT : hov ? SOFT : DIM);
     }
+
+    private void card(DrawContext g, Card c, int mx, int my) {
+        boolean on = ON.contains(c.name());
+        boolean hov = my >= GRID_TOP && my < GRID_BOTTOM && in(mx, my, c.x(), c.y(), CARD_W, CARD_H);
+        SkinScreen.round(g, c.x(), c.y(), CARD_W, CARD_H, on ? (hov ? 0xFF262626 : 0xFF1C1C1E) : (hov ? 0xFF161616 : 0xFF0D0D0D));
+        if (on) g.fill(c.x(), c.y() + 7, c.x() + 2, c.y() + 18, 0xFFFFFFFF);
+        text(g, c.name(), c.x() + 9, c.y() + 4, on ? TEXT : SOFT);
+        text(g, on ? pick("Đang bật", "On") : pick("Đang tắt", "Off"), c.x() + 9, c.y() + 14, on ? SOFT : MUTED);
+        // nút "+" mở cài đặt
+        int px = c.x() + CARD_W - 42;
+        SkinScreen.round(g, px, c.y() + 7, 11, 11, in(mx, my, px, c.y() + 7, 11, 11) ? 0xFF3A3A40 : 0xFF262626);
+        g.fill(px + 3, c.y() + 12, px + 8, c.y() + 13, TEXT);
+        g.fill(px + 5, c.y() + 10, px + 6, c.y() + 15, TEXT);
+        // công tắc
+        int sx = c.x() + CARD_W - 25;
+        SkinScreen.round(g, sx, c.y() + 8, 18, 10, on ? 0xFFF4F4F7 : 0xFF2C2C30);
+        SkinScreen.round(g, on ? sx + 9 : sx + 1, c.y() + 9, 8, 8, on ? 0xFF0A0A0A : DIM);
+    }
+
+    private static String pick(String vi, String en) { return Lang.tr("Cài đặt Minecraft").equals("Cài đặt Minecraft") ? vi : en; }
 
     @Override public boolean mouseClicked(Click e, boolean dbl) {
-        double mx = e.x(), my = e.y();
-        boolean onSearch = in(mx, my, width / 2 - 80, top() - 24, 160, 16);
+        double mx = (e.x() - left()) / scale(), my = (e.y() - up()) / scale();
+        boolean onSearch = in(mx, my, 14, 40, 84, 16);
         setFocused(onSearch ? search : null);
         if (onSearch) return true;
         for (int i = 0; i < COLS; i++) {
-            int ry = top() + 22;
-            for (String m : shown(i)) {
-                if (in(mx, my, colX(i) + 4, ry, colW() - 8, 18)) {
-                    if (e.button() == 0) toggle(i, m);
-                    else if (e.button() == 1) client.setScreen(new SettingsScreen(this, i, m));
-                    return true;
-                }
-                ry += 20;
-            }
+            if (in(mx, my, 14, 73 + i * 17, 84, 16)) { category = i; scroll = 0; search.setText(""); return true; }
         }
-        if (in(mx, my, width / 2 + 81, btnY() + 22, 80, 18)) { client.setScreen(new HudEditScreen(this)); return true; }
-        if (in(mx, my, btn1X(), btnY(), 130, 18)) { client.setScreen(new OptionsScreen(this, client.options)); return true; }
-        if (in(mx, my, btn2X(), btnY(), 80, 18)) { Perf.cleanMemory(); return true; }
-        if (in(mx, my, width / 2 - 75, btnY() + 22, 150, 18)) { Lang.cycle(); return true; }
+        for (int i = 0; i < OTHER.length; i++) {
+            if (!in(mx, my, 14, 158 + i * 17, 84, 16)) continue;
+            switch (i) {
+                case 0 -> client.setScreen(new OptionsScreen(this, client.options));
+                case 1 -> client.setScreen(new HudEditScreen(this));
+                case 2 -> Perf.cleanMemory();
+                default -> Lang.cycle();
+            }
+            return true;
+        }
+        if (my < GRID_TOP || my >= GRID_BOTTOM) return false;
+        for (Card c : cards()) {
+            if (!in(mx, my, c.x(), c.y(), CARD_W, CARD_H)) continue;
+            boolean plus = in(mx, my, c.x() + CARD_W - 42, c.y() + 7, 11, 11);
+            if (e.button() == 1 || (e.button() == 0 && plus)) client.setScreen(new SettingsScreen(this, c.group(), c.name()));
+            else if (e.button() == 0) toggle(c.group(), c.name());
+            return true;
+        }
         return false;
+    }
+
+    @Override public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) (vertical * 15)));
+        return true;
     }
 
     private static void save() {
