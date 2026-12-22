@@ -3,7 +3,7 @@ package com.velix.client.menu;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.PostEffectProcessor;
 import net.minecraft.client.render.DefaultFramebufferSet;
-import net.minecraft.client.util.ObjectAllocator;
+import net.minecraft.client.util.memory.ObjectAllocator;
 import net.minecraft.util.Identifier;
 
 /** Chỉnh màu thế giới bằng post effect, không ảnh hưởng HUD và menu. */
