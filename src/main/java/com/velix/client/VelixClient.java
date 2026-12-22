@@ -9,6 +9,7 @@ import net.minecraft.text.Text;
 
 public class VelixClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
+        Updater.start();
         com.velix.client.menu.InGameMenu.register();
         // Trên giao diện Minecraft gốc có nút nhỏ góc trên trái để quay lại giao diện Velix.
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
